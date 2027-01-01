@@ -1,7 +1,10 @@
 const jwt = require("jsonwebtoken");
 const { users, sanitizeUser } = require("../store");
+const { isDBConnected } = require("../db");
+const User = require("../models/User");
+const { getJwtSecret } = require("../config/security");
 
-function authenticate(req, res, next) {
+async function authenticate(req, res, next) {
   const authHeader = req.headers.authorization || "";
   const [scheme, token] = authHeader.split(" ");
 
@@ -10,9 +13,18 @@ function authenticate(req, res, next) {
   }
 
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    const user = users.find((u) => u.id === payload.sub);
+    const payload = jwt.verify(token, getJwtSecret());
 
+    if (isDBConnected()) {
+      const dbUser = await User.findOne({ id: payload.sub });
+      if (!dbUser || !dbUser.isActive) {
+        return res.status(401).json({ error: "Account not found or inactive" });
+      }
+      req.user = dbUser.toJSON();
+      return next();
+    }
+
+    const user = users.find((u) => u.id === payload.sub);
     if (!user || !user.isActive) {
       return res.status(401).json({ error: "Account not found or inactive" });
     }

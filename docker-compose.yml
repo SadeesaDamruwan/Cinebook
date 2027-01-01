@@ -1,0 +1,42 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: cinebook-mongo
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cinebook-backend
+    ports:
+      - "127.0.0.1:5001:5001"
+    environment:
+      - PORT=5001
+      - CLIENT_URL=http://localhost:8080
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET environment variable must be set}
+      - JWT_EXPIRES_IN=1d
+      - MONGO_URI=mongodb://mongo:27017/cinebook
+    depends_on:
+      - mongo
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api
+    container_name: cinebook-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
